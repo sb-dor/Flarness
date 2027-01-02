@@ -19,12 +19,12 @@ In a monorepo these are in the folder of the app.
 
 1. **Read the guide of the package in the version this project has.** It is a skill for agents and ships inside the
    package: `skills/g1455/SKILL.md`, with a page for every widget in `references/`. The folder of the package is the
-   `rootUri` of `g1455` in `.dart_tool/package_config.json` (at the root of the repository); with the Dart MCP server read
-   `package-root:g1455/skills/g1455/SKILL.md`. Do not guess the names of widgets and parameters.
+   `rootUri` of `g1455` in `.dart_tool/package_config.json` (at the root of the repository); with the Dart MCP server
+   read `package-root:g1455/skills/g1455/SKILL.md`. Do not guess the names of widgets and parameters.
 2. **Where the skill and this file differ, this file wins.** The skill begins with a host of its own and waits for the
    shaders before the first frame; here the host is there, and the first frame is opaque.
-3. **Look at the version** in `pubspec.lock`. The project got the newest one when it was created, and the code was written
-   with 0.5.0. The package is at 0.x: its API changes between minor versions, so read its
+3. **Look at the version** in `pubspec.lock`. The project got the newest one when it was created, and the code was
+   written with 0.5.0. The package is at 0.x: its API changes between minor versions, so read its
    [changelog](https://pub.dev/packages/g1455/changelog) before every upgrade, and run the tests after it.
 
 ## Rules
@@ -55,13 +55,65 @@ As of 2 January 2027 and version 0.5.0. Look whether they are closed before you 
 
 | Bug | What one sees | What to do |
 |---|---|---|
-| [54](https://github.com/PlugFox/g1455/issues/54) | On an iPhone a glaring white line around light glass. The shader adds white to white, and a screen with wide colour shows more than white. A simulator does not show it | The rim of the package is off in `GlassPanelsHost`, and `FloatingGlass` draws its own over the glass. Do the same with any other widget of the package |
+| [54](https://github.com/PlugFox/g1455/issues/54) | On an iPhone a glaring white line around light glass. The shader adds white to white, and a screen with wide colour shows more than white. A simulator does not show it | The rim of the package is off in `GlassPanelsHost`, and `FloatingGlass` draws its own over the glass. Do the same with any other widget of the package, or keep its rim and turn wide colour off, see below |
+| [51](https://github.com/PlugFox/g1455/issues/51) | A `GlassBackdrop` and live glass under one host draw a new frame for ever, also when nothing moves. Mended after 0.5.0 | Use `GlassBackdrop` only on a screen where all glass stands in it |
 | [50](https://github.com/PlugFox/g1455/issues/50) | Text garbled on Android when glass, or its blur, reaches past the edge of the window. The code is the same on iOS | Keep glass 8 or more from every edge of the window; panels look best at 16 |
+
+**Another way around bug 54**: `FLTEnableWideGamut` set to `false` in `ios/Runner/Info.plist`. The screen then shows
+nothing brighter than white, and the package may keep its own rim, which is half of what makes glass look like glass.
+The price: photographs lose the colours outside sRGB. This follows from how the layer of Flutter stores colour and was
+not seen on a real iPhone: look there first.
+
+**With the rim off in the host** two things go with it. The light of a press on `GlassButton`, `GlassButtonGroup` and
+`GlassStepper` is not seen: give them `pressedOverlay`. And a `finish` named on the host stops `GlassAdaptive`: the
+glass no longer turns light or dark after what is under it.
 
 A fork is the last resort. First look for a way around in your own widgets, then report the bug to the author.
 
-`FloatingGlass` is made of `GlassSurface`. The package also has ready widgets (`GlassTabBar`, `GlassAlert`, `GlassScrollEdge`
-and more). Before you keep one, see it at night, with large text, and over a white and a black picture.
+`FloatingGlass` is made of `GlassSurface`. The package also has ready widgets (`GlassTabBar`, `GlassAlert`,
+`GlassScrollEdge` and more, see the next section). Before you keep one, see it at night, with large text, and over a
+white and a black picture.
+
+## Which widget for what
+
+Take the ready widget before you build one from `GlassSurface`: it has the sizes, the movement and the semantics of iOS.
+
+| For | Widget |
+|---|---|
+| Tabs at the bottom, a round button beside them, a small player above them | `GlassScaffold` with `GlassTabBar` (`trailingAction`, `bottomAccessory`) |
+| A title and buttons at the top | `GlassBar`, `GlassToolbarItem` |
+| One button; several that stand together | `GlassButton`; `GlassButtonGroup`, one piece and one picture of the page |
+| A number on a button | `GlassBadge` |
+| A switch, a slider, plus and minus, two to five choices, the dots of pages | `GlassSwitch`, `GlassSlider`, `GlassStepper`, `GlassSegmentedControl`, `GlassPageControl` |
+| A search page; a field that floats over a map | `GlassSearchBar`; `GlassTextField` |
+| A menu of a button; a small panel of a button | `GlassMenuAnchor`; `GlassPopoverAnchor` |
+| A question; a form | `showGlassDialog` with `GlassAlert`; `showGlassSheet` with `GlassSheetDetent` |
+| A card that floats over a map or a picture | `GlassCard`; never for the rows of a list |
+| Drops that run together when they come near | `GlassGroup` with a `spacing` |
+| Two pieces that stay apart and have one skin | `GlassUnion` |
+| A button that flows into a panel | `GlassMorph` |
+| A lens | `GlassSurface` with `GlassOptics(zoom: …)`, in `GlassAbove`, in `GlassTravel` |
+| The soft edge of a list under a bar | `GlassScrollEdge`; `GlassScaffold` has it as `scrollEdge` |
+| Corners inside a card that fit those of the card | `GlassConcentric.borderRadius` |
+
+## To look like the glass of iOS
+
+- **Leave the finish of the host unnamed and give it `GlassAdaptive`.** Each bar then turns light over light and dark
+  over dark by itself. Give the host `backdrop: colorScheme.surface` too, or the opaque form is too dark.
+- **Over a picture that fills the screen take clearer glass**: little tint, a blur of 1 to 2. Regular glass looks like
+  milk there. Set it once for the page with a `GlassTheme`, with `richBackdrop: true` and a `minLabelContrast`: 4.5
+  (`kTextContrastAA`) where words are, 3 where there are only icons. The package makes the glass as dark as that needs,
+  and all ink on the page has one colour.
+- **Glass without words is `labelled: false`**, or it is made darker for words that are not there. A lens needs it.
+- **Do not name `GlassTabBar.activeColor`** with adaptive glass: your colour stays as it is when the bar turns dark.
+  Without it the bar takes the blue of iOS for the side it is on.
+- **The large title scrolls with the list.** Only the buttons stay, each group on its own piece.
+- **Set letters closer.** The styles of Material spread them: `letterSpacingFactor: 0, letterSpacingDelta: -.3` in
+  `TextTheme.apply` comes near to what iOS does.
+- **Say the colour of the clock yourself** when a page has no `AppBar`: an `AnnotatedRegion<SystemUiOverlayStyle>`,
+  chosen by what is under it: the page, or a light or a dark picture.
+- **Show glass over something that has detail.** What makes it glass is how it bends edges: coasts, letters, leaves.
+  Over sky alone even good glass is a tinted circle.
 
 ## Glass or opaque
 
@@ -75,8 +127,8 @@ and more). Before you keep one, see it at night, with large text, and over a whi
 | Otherwise | | Glass |
 
 **Weak** is a graphics chip below `MTLGPUFamily.apple5`, older than the A12 of 2018: among others the iPhone 8 and X
-([Metal Feature Set Tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf)). The limit is a choice, not a
-measurement. An old phone gets opaque panels, not another app.
+([Metal Feature Set Tables](https://developer.apple.com/metal/Metal-Feature-Set-Tables.pdf)). The limit is a choice, not
+a measurement. An old phone gets opaque panels, not another app.
 
 The package decides none of this by itself. `pinned` of its `GlassTierPolicy` overrules the person's setting: never
 ship it.
@@ -210,8 +262,32 @@ class _TopEdge extends StatelessWidget {
 
 ## Traps
 
-- **Glass sees all that was painted before it**, also the shadow and the words of its neighbours, and shows them a second
-  time. They stand in a `GlassProxy.hidden`.
+- **Words on a question, a menu or a popover are underlined in yellow** when no text style stands above the navigator:
+  these have no `Material` around them. Put a `DefaultTextStyle` around the host in the `builder` of `MaterialApp`.
+- **A bare `GlassSurface`, `GlassGroup`, `GlassMorph` and a sheet do not colour what is on them.** Take the ink from
+  `GlassTheme.of(context).legibility().label`, with a context below the theme of that glass, and give it to
+  `DefaultTextStyle` and `IconTheme`. The ready buttons and bars do it themselves.
+- **Glass takes no touches.** A `GestureDetector` around a `GlassSurface` without words needs `HitTestBehavior.opaque`,
+  or the finger moves the page under it.
+- **`GlassUnion` stretches over the space between its pieces.** Pieces that touch stay two circles: leave 8 to 12
+  between them.
+- **`GlassFade.vertical` is whole at `from` and gone after `extent`.** A negative `extent` goes upwards. A `GlassGroup`
+  ignores a fade.
+- **A button of `GlassAlert` holds one line.** Keep it to a word or two: "Keep", "Cancel", not the name of the action
+  again.
+- **A panel in the overlay does not rebuild with the page.** What changes in a `popoverBuilder` needs a
+  `ListenableBuilder` inside it.
+- **Glass that comes and goes in a `Stack`** makes the pieces after it lose their state. Give each that stays a key.
+- **`GlassMorph` needs a parent with the same alignment**, and glass that moves needs a `GlassTravel` of one size around
+  all the way: else every step takes a new picture of the page.
+- **Under glass a thing that moves costs a picture in every frame**, also inside `GlassProxy.hidden` and `.replace`. No
+  spinner and no playing animation behind a bar.
+- **A lens over an `InteractiveViewer`**: a matrix you build for its controller scales z as well
+  (`Matrix4.diagonal3Values(k, k, k)`), because the viewer measures the largest of the three.
+- **Large text in a piece that has one size** (a drop, a round button): cap it with `MediaQuery.withClampedTextScaling`
+  and say the whole in `Semantics`.
+- **Glass sees all that was painted before it**, also the shadow and the words of its neighbours, and shows them a
+  second time. They stand in a `GlassProxy.hidden`.
 - **What opens from a button on glass takes the button's theme along**, where grey is ink. Give `showDialog`,
   `showModalBottomSheet` and menus the context of the navigator.
 - **A button that is off cannot be grey on glass.** Make its picture faint: `Opacity` of 0.4 around the icon, inside the
@@ -240,6 +316,9 @@ Worth a test for every page with glass:
 - The last row can be scrolled clear of the panels, and so can what the Tab key and a screen reader go to. Ask the
   semantics nodes, as a screen reader does, not the text in them.
 - A tap between the buttons and beside them opens nothing.
+- The words of a question are not underlined, and words on a bare piece of glass have its ink: read the colour from the
+  `RenderParagraph`, not from the `Text`.
+- A finger that drags a piece of glass moves it, and not the page.
 - The contrast of every text on glass over a black and a white page, by day and at night.
 - Large text, each size of window, and turning the phone while the list is scrolled.
 
@@ -253,9 +332,9 @@ narrow window.
 pictures taken (`snapshots`). On a page that stands still the count does not grow. That library is for tests and
 measuring, not for the app.
 
-**On a real iPhone**, before the first release: no white line around the panels, no stutter in a long list, the heat and the
-battery after half an hour, a tap on the status bar, VoiceOver from the title to the last row. The code of this project
-was seen in simulators with iOS 27 only, neither on a real iPhone nor on iOS 15 to 18.
+**On a real iPhone**, before the first release: no white line around the panels, no stutter in a long list, the heat and
+the battery after half an hour, a tap on the status bar, VoiceOver from the title to the last row. The code of this
+project was seen in simulators with iOS 27 only, neither on a real iPhone nor on iOS 15 to 18.
 
 ## The first glass
 
