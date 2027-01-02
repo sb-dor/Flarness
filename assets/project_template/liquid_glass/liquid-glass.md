@@ -104,6 +104,9 @@ Take the ready widget before you build one from `GlassSurface`: it has the sizes
   milk there. Set it once for the page with a `GlassTheme`, with `richBackdrop: true` and a `minLabelContrast`: 4.5
   (`kTextContrastAA`) where words are, 3 where there are only icons. The package makes the glass as dark as that needs,
   and all ink on the page has one colour.
+- **`GlassFinish.clear` and `GlassFinish.frosted` end up as the same grey there**: both begin with one thin white tint, and
+  the contrast asked for darkens both alike. Where a person chooses the material, give each a tint of its own: dark and
+  thin for clear, white and about half for frosted, with black ink.
 - **Glass without words is `labelled: false`**, or it is made darker for words that are not there. A lens needs it.
 - **Do not name `GlassTabBar.activeColor`** with adaptive glass: your colour stays as it is when the bar turns dark.
   Without it the bar takes the blue of iOS for the side it is on.
